@@ -32,7 +32,6 @@ function isCalendarEvent(value: unknown): value is CalendarEvent {
 }
 
 const STORAGE_KEY = "tet_calendar_events_v1";
-
 const OFFICIAL_HOLIDAYS: Record<string, string> = {
   "2027-02-04": "Nghỉ Tết ÂL",
   "2027-02-05": "Nghỉ Tết ÂL",
