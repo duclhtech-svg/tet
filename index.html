@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lịch Âm Dương & Chuyến Đi — Tháng 2/2027</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Be Vietnam Pro & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            holiday: {
+              50: '#fff1f2',
+              100: '#ffe4e6',
+              200: '#fecdd3',
+              500: '#f43f5e',
+              600: '#dc2626',
+              700: '#b91c1c',
+              800: '#991b1b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Tùy chỉnh thanh cuộn tinh tế */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Nền đỏ hiện đại cho ngày nghỉ lễ chính thức */
+    .holiday-cell {
+      background: linear-gradient(145deg, #dc2626 0%, #b91c1c 100%);
+      color: #ffffff;
+      border-color: #991b1b;
+    }
+    .holiday-cell:hover {
+      background: linear-gradient(145deg, #e11d48 0%, #be123c 100%);
+    }
+
+    /* Hiệu ứng mở modal mượt */
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal {
+      animation: modalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Đảm bảo lưới lịch không bị tràn trên mobile */
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+
+    /* Tag sự kiện gọn gàng */
+    .event-pill {
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .event-pill:hover {
+      transform: translateY(-1px);
+      filter: brightness(0.95);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen antialiased selection:bg-red-100 selection:text-red-700">
+
+  <!-- Container chính -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6">
+
+    <!-- Header & Thanh công cụ -->
+    <header class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-4 sm:p-5 mb-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+
+        <!-- Tiêu đề tháng/năm & điều hướng -->
+        <div class="flex flex-wrap items-center justify-between sm:justify-start gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-red-600 to-rose-700 text-white flex items-center justify-center shadow-md shadow-red-600/20">
+              <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <div>
+              <h1 id="monthTitle" class="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-slate-900 uppercase">
+                THÁNG 2 NĂM 2027
+              </h1>
+              <p id="lunarMonthSubtitle" class="text-xs sm:text-sm font-medium text-slate-500">
+                Tháng Chạp (Bính Ngọ) – Tháng Giêng (Đinh Mùi)
+              </p>
+            </div>
+          </div>
+
+          <!-- Cụm nút chuyển tháng -->
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl">
+            <button id="prevMonthBtn" title="Tháng trước" class="p-2 rounded-xl hover:bg-white hover:shadow-sm text-slate-600 hover:text-slate-900 transition active:scale-95">
+              <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <button id="nextMonthBtn" title="Tháng sau" class="p-2 rounded-xl hover:bg-white hover:shadow-sm text-slate-600 hover:text-slate-900 transition active:scale-95">
+              <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cụm nút chức năng -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="todayBtn" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition active:scale-95">
+            Hôm nay
+          </button>
+          <button id="tet2027Btn" class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition active:scale-95">
+            Về Tháng 2/2027
+          </button>
+          <button id="addEventBtn" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 shadow-sm hover:shadow transition flex items-center gap-1.5 active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Thêm lịch trình</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Thanh lọc lớp hiển thị & chú thích -->
+      <div class="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Hiển thị:</span>
+          <button id="toggleEventsBtn" data-active="true" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 transition">
+            <span class="w-2 h-2 rounded-full bg-blue-600"></span>
+            Sự kiện chuyến đi
+          </button>
+          <button id="toggleHolidaysBtn" data-active="true" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200 transition">
+            <span class="w-2 h-2 rounded-full bg-red-600"></span>
+            Ngày nghỉ lễ (Nền đỏ)
+          </button>
+          <button id="toggleLunarBtn" data-active="true" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 transition">
+            <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+            Âm lịch
+          </button>
+        </div>
+
+        <div class="flex items-center gap-4 text-xs text-slate-500">
+          <div class="flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded bg-gradient-to-br from-red-600 to-red-700 inline-block"></span>
+            <span>Nghỉ Tết / Nghỉ bù</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-bold text-red-600">T7/CN</span>
+            <span>Cuối tuần</span>
+          </div>
+          <span class="hidden sm:inline text-slate-400">• Nhấn vào ô ngày bất kỳ để thêm lịch</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Khung Lưới Lịch 7 cột -->
+    <main class="bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <!-- Dòng tiêu đề các thứ (Thứ hai -> Chủ nhật) -->
+      <div class="calendar-grid border-b border-slate-200 bg-slate-50/90">
+        <div class="py-3 text-center text-[11px] sm:text-sm font-bold text-slate-700 tracking-wide">Thứ hai</div>
+        <div class="py-3 text-center text-[11px] sm:text-sm font-bold text-slate-700 tracking-wide">Thứ ba</div>
+        <div class="py-3 text-center text-[11px] sm:text-sm font-bold text-slate-700 tracking-wide">Thứ tư</div>
+        <div class="py-3 text-center text-[11px] sm:text-sm font-bold text-slate-700 tracking-wide">Thứ năm</div>
+        <div class="py-3 text-center text-[11px] sm:text-sm font-bold text-slate-700 tracking-wide">Thứ sáu</div>
+        <div class="py-3 text-center text-[11px] sm:text-sm font-bold text-red-600 tracking-wide">Thứ bảy</div>
+        <div class="py-3 text-center text-[11px] sm:text-sm font-bold text-red-600 tracking-wide">Chủ nhật</div>
+      </div>
+
+      <!-- Lưới các ô ngày -->
+      <div id="calendarGrid" class="calendar-grid bg-slate-200 gap-[1px]">
+        <!-- Render bằng JavaScript -->
+      </div>
+    </main>
+
+    <!-- Danh sách sự kiện trong tháng (rất hữu ích trên màn hình điện thoại iOS) -->
+    <section class="mt-5 bg-white rounded-3xl shadow-sm border border-slate-200/80 p-4 sm:p-5">
+      <div class="flex items-center justify-between mb-3.5">
+        <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+          <svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          Tóm tắt lịch trình trong tháng
+        </h2>
+        <span id="eventCountBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 sự kiện</span>
+      </div>
+      <div id="monthAgendaList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <!-- Render bằng JavaScript -->
+      </div>
+    </section>
+
+    <footer class="mt-6 text-center text-xs text-slate-400">
+      Dữ liệu lịch trình được lưu tự động trên trình duyệt (localStorage) • Hỗ trợ quy đổi Âm lịch Việt Nam (UTC+7)
+    </footer>
+  </div>
+
+  <!-- Modal Thêm / Sửa Sự Kiện -->
+  <div id="eventModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-3 sm:p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden animate-modal">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <h3 id="modalTitle" class="text-base sm:text-lg font-bold text-slate-900">Thêm lịch trình mới</h3>
+        <button id="closeModalBtn" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="eventForm" class="p-5 space-y-4">
+        <input type="hidden" id="eventId" />
+
+        <!-- Tên sự kiện -->
+        <div>
+          <label for="eventTitleInput" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Tên sự kiện / chuyến đi *</label>
+          <input id="eventTitleInput" type="text" required placeholder="VD: Về Nghệ An ăn Tết..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 text-sm transition" />
+        </div>
+
+        <!-- Ngày bắt đầu & kết thúc -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="eventStartInput" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Từ ngày *</label>
+            <input id="eventStartInput" type="date" required
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 text-sm transition" />
+          </div>
+          <div>
+            <label for="eventEndInput" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Đến ngày *</label>
+            <input id="eventEndInput" type="date" required
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 text-sm transition" />
+          </div>
+        </div>
+
+        <!-- Giờ (tùy chọn) & Địa điểm -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-1">
+            <label for="eventTimeInput" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Giờ</label>
+            <input id="eventTimeInput" type="time"
+              class="w-full px-2.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 text-sm transition" />
+          </div>
+          <div class="col-span-2">
+            <label for="eventLocationInput" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Địa điểm / Ghi chú</label>
+            <input id="eventLocationInput" type="text" placeholder="Bến xe, nhà nội, nhà ngoại..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500 text-sm transition" />
+          </div>
+        </div>
+
+        <!-- Chọn màu sắc -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">Màu nhãn</label>
+          <div id="colorPicker" class="flex items-center gap-2.5">
+            <button type="button" data-color="blue" class="color-dot w-8 h-8 rounded-full bg-blue-600 ring-2 ring-offset-2 ring-blue-600 transition" title="Xanh dương"></button>
+            <button type="button" data-color="purple" class="color-dot w-8 h-8 rounded-full bg-purple-600 ring-offset-2 ring-purple-600 transition opacity-80 hover:opacity-100" title="Tím"></button>
+            <button type="button" data-color="orange" class="color-dot w-8 h-8 rounded-full bg-orange-500 ring-offset-2 ring-orange-500 transition opacity-80 hover:opacity-100" title="Cam"></button>
+            <button type="button" data-color="teal" class="color-dot w-8 h-8 rounded-full bg-teal-600 ring-offset-2 ring-teal-600 transition opacity-80 hover:opacity-100" title="Xanh ngọc"></button>
+            <button type="button" data-color="pink" class="color-dot w-8 h-8 rounded-full bg-pink-600 ring-offset-2 ring-pink-600 transition opacity-80 hover:opacity-100" title="Hồng"></button>
+          </div>
+        </div>
+
+        <!-- Nút hành động -->
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <button type="button" id="deleteEventBtn" class="hidden px-3.5 py-2.5 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 transition">
+            Xóa
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="cancelModalBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">
+              Hủy
+            </button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 shadow-sm transition active:scale-95">
+              Lưu lịch trình
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast thông báo (thay thế alert) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300">
+    <div class="bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-2xl shadow-lg flex items-center gap-2">
+      <span id="toastIcon" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toastMessage">Đã lưu!</span>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ========================================================================
+     * 1. THUẬT TOÁN QUY ĐỔI DƯƠNG LỊCH -> ÂM LỊCH VIỆT NAM (UTC+7)
+     *    Dựa trên thuật toán thiên văn Hồ Ngọc Đức.
+     * ========================================================================
+     */
+    const PI = Math.PI;
+    function INT(d) { return Math.floor(d); }
+
+    function jdFromDate(dd, mm, yy) {
+      const a = INT((14 - mm) / 12);
+      const y = yy + 4800 - a;
+      const m = mm + 12 * a - 3;
+      let jd = dd + INT((153 * m + 2) / 5) + 365 * y + INT(y / 4) - INT(y / 100) + INT(y / 400) - 32045;
+      if (jd < 2299161) {
+        jd = dd + INT((153 * m + 2) / 5) + 365 * y + INT(y / 4) - 32083;
+      }
+      return jd;
+    }
+
+    function getNewMoonDay(k, timeZone) {
+      const T = k / 1236.85;
+      const T2 = T * T;
+      const T3 = T2 * T;
+      const dr = PI / 180;
+      let Jd1 = 2415020.75933 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3;
+      Jd1 += 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * dr);
+      const M = 359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3;
+      const Mpr = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3;
+      const F = 21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3;
+      let C1 = (0.1734 - 0.000393 * T) * Math.sin(M * dr) + 0.0021 * Math.sin(2 * dr * M);
+      C1 = C1 - 0.4068 * Math.sin(Mpr * dr) + 0.0161 * Math.sin(dr * 2 * Mpr);
+      C1 = C1 - 0.0004 * Math.sin(dr * 3 * Mpr);
+      C1 = C1 + 0.0104 * Math.sin(dr * 2 * F) - 0.0051 * Math.sin(dr * (M + Mpr));
+      C1 = C1 - 0.0074 * Math.sin(dr * (M - Mpr)) + 0.0004 * Math.sin(dr * (2 * F + M));
+      C1 = C1 - 0.0004 * Math.sin(dr * (2 * F - M)) - 0.0006 * Math.sin(dr * (2 * F + Mpr));
+      C1 = C1 + 0.0010 * Math.sin(dr * (2 * F - Mpr)) + 0.0005 * Math.sin(dr * (2 * Mpr + M));
+      const deltat = (T < -11)
+        ? 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T * T3
+        : -0.000278 + 0.000265 * T + 0.000262 * T2;
+      return INT(Jd1 + C1 - deltat + 0.5 + timeZone / 24);
+    }
+
+    function getSunLongitude(jdn, timeZone) {
+      const T = (jdn - 2451545.5 - timeZone / 24) / 36525;
+      const T2 = T * T;
+      const dr = PI / 180;
+      const M = 357.52910 + 35999.05030 * T - 0.0001559 * T2 - 0.00000048 * T * T2;
+      const L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2;
+      let DL = (1.914600 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M);
+      DL += (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.000290 * Math.sin(dr * 3 * M);
+      let L = (L0 + DL) * dr;
+      L = L - PI * 2 * INT(L / (PI * 2));
+      return INT(L / PI * 6);
+    }
+
+    function getLunarMonth11(yy, timeZone) {
+      const off = jdFromDate(31, 12, yy) - 2415021;
+      const k = INT(off / 29.530588853);
+      let nm = getNewMoonDay(k, timeZone);
+      const sunLong = getSunLongitude(nm, timeZone);
+      if (sunLong >= 9) nm = getNewMoonDay(k - 1, timeZone);
+      return nm;
+    }
+
+    function getLeapMonthOffset(a11, timeZone) {
+      const k = INT((a11 - 2415021.076998695) / 29.530588853 + 0.5);
+      let last = 0, i = 1;
+      let arc = getSunLongitude(getNewMoonDay(k + i, timeZone), timeZone);
+      do {
+        last = arc;
+        i++;
+        arc = getSunLongitude(getNewMoonDay(k + i, timeZone), timeZone);
+      } while (arc !== last && i < 14);
+      return i - 1;
+    }
+
+    function convertSolar2Lunar(dd, mm, yy, timeZone = 7) {
+      const dayNumber = jdFromDate(dd, mm, yy);
+      const k = INT((dayNumber - 2415021.076998695) / 29.530588853);
+      let monthStart = getNewMoonDay(k + 1, timeZone);
+      if (monthStart > dayNumber) monthStart = getNewMoonDay(k, timeZone);
+
+      let a11 = getLunarMonth11(yy, timeZone);
+      let b11 = a11;
+      let lunarYear;
+      if (a11 >= monthStart) {
+        lunarYear = yy;
+        a11 = getLunarMonth11(yy - 1, timeZone);
+      } else {
+        lunarYear = yy + 1;
+        b11 = getLunarMonth11(yy + 1, timeZone);
+      }
+
+      const lunarDay = dayNumber - monthStart + 1;
+      const diff = INT((monthStart - a11) / 29);
+      let lunarLeap = 0;
+      let lunarMonth = diff + 11;
+
+      if (b11 - a11 > 365) {
+        const leapMonthDiff = getLeapMonthOffset(a11, timeZone);
+        if (diff >= leapMonthDiff) {
+          lunarMonth = diff + 10;
+          if (diff === leapMonthDiff) lunarLeap = 1;
+        }
+      }
+      if (lunarMonth > 12) lunarMonth -= 12;
+      if (lunarMonth >= 11 && diff < 4) lunarYear -= 1;
+
+      return { day: lunarDay, month: lunarMonth, year: lunarYear, leap: lunarLeap };
+    }
+
+    /**
+     * ========================================================================
+     * 2. CẤU HÌNH DỮ LIỆU NGÀY LỄ & SỰ KIỆN MẪU
+     * ========================================================================
+     */
+    const STORAGE_KEY = 'tet_calendar_events_v1';
+
+    // Danh sách ngày nghỉ lễ chính thức (nền đỏ)
+    const OFFICIAL_HOLIDAYS = {
+      '2027-02-04': 'Nghỉ Tết ÂL',
+      '2027-02-05': 'Nghỉ Tết ÂL',
+      '2027-02-06': 'Nghỉ Tết ÂL',
+      '2027-02-07': 'Nghỉ Tết ÂL',
+      '2027-02-08': 'Nghỉ Tết ÂL',
+      '2027-02-09': 'Nghỉ bù',
+      '2027-02-10': 'Nghỉ bù',
+      '2027-01-01': 'Tết Dương lịch',
+    };
+
+    // Dữ liệu sự kiện mẫu mặc định (Tháng 2/2027)
+    const DEFAULT_EVENTS = [
+      {
+        id: 'ev-1',
+        title: 'Lên xe về quê',
+        start: '2027-02-02',
+        end: '2027-02-02',
+        time: '19:00',
+        location: 'Bến xe',
+        color: 'orange'
+      },
+      {
+        id: 'ev-2',
+        title: 'Về Nghệ An',
+        start: '2027-02-03',
+        end: '2027-02-08',
+        time: '',
+        location: 'Quê nội',
+        color: 'blue'
+      },
+      {
+        id: 'ev-3',
+        title: 'Đi chơi Tết',
+        start: '2027-02-09',
+        end: '2027-02-10',
+        time: '',
+        location: 'Vợ qua nhà 2 ngày',
+        color: 'purple'
+      },
+      {
+        id: 'ev-4',
+        title: 'Thăm nhà vợ',
+        start: '2027-02-11',
+        end: '2027-02-13',
+        time: '',
+        location: 'Nhà ngoại',
+        color: 'teal'
+      }
+    ];
+
+    // Bảng màu nhãn sự kiện
+    const COLOR_STYLES = {
+      blue:   { bg: 'bg-blue-600', text: 'text-white', softBg: 'bg-blue-50', softText: 'text-blue-700', border: 'border-blue-200' },
+      purple: { bg: 'bg-purple-600', text: 'text-white', softBg: 'bg-purple-50', softText: 'text-purple-700', border: 'border-purple-200' },
+      orange: { bg: 'bg-orange-500', text: 'text-white', softBg: 'bg-orange-50', softText: 'text-orange-700', border: 'border-orange-200' },
+      teal:   { bg: 'bg-teal-600', text: 'text-white', softBg: 'bg-teal-50', softText: 'text-teal-700', border: 'border-teal-200' },
+      pink:   { bg: 'bg-pink-600', text: 'text-white', softBg: 'bg-pink-50', softText: 'text-pink-700', border: 'border-pink-200' },
+    };
+
+    const CAN = ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý'];
+    const CHI = ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'];
+    const LUNAR_MONTH_NAMES = ['', 'Giêng', 'Hai', 'Ba', 'Tư', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười', 'Một', 'Chạp'];
+
+    function getCanChiYear(y) {
+      return `${CAN[(y + 6) % 10]} ${CHI[(y + 8) % 12]}`;
+    }
+
+    /**
+     * ========================================================================
+     * 3. TRẠNG THÁI ỨNG DỤNG & TIỆN ÍCH
+     * ========================================================================
+     */
+    let currentYear = 2027;
+    let currentMonth = 1; // 0-indexed => 1 là Tháng 2
+    let showEvents = true;
+    let showHolidays = true;
+    let showLunar = true;
+    let selectedColor = 'blue';
+    let events = loadEvents();
+
+    function loadEvents() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch (e) {
+        console.warn('Không đọc được localStorage:', e);
+      }
+      return [...DEFAULT_EVENTS];
+    }
+
+    function saveEvents() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
+      } catch (e) {
+        console.warn('Không lưu được localStorage:', e);
+      }
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function toISO(y, m, d) { return `${y}-${pad(m + 1)}-${pad(d)}`; }
+
+    function formatShortDate(iso) {
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}`;
+    }
+
+    function showToast(msg, colorClass = 'bg-emerald-400') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      document.getElementById('toastIcon').className = `w-2 h-2 rounded-full ${colorClass}`;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+      }, 2400);
+    }
+
+    /**
+     * ========================================================================
+     * 4. RENDER LƯỚI LỊCH & DANH SÁCH TÓM TẮT
+     * ========================================================================
+     */
+    function renderCalendar() {
+      const grid = document.getElementById('calendarGrid');
+      const monthTitle = document.getElementById('monthTitle');
+      const subtitle = document.getElementById('lunarMonthSubtitle');
+
+      monthTitle.textContent = `THÁNG ${currentMonth + 1} NĂM ${currentYear}`;
+
+      // Tính tiêu đề tháng âm lịch tương ứng
+      const firstDayLunar = convertSolar2Lunar(1, currentMonth + 1, currentYear);
+      const lastDateObj = new Date(currentYear, currentMonth + 1, 0);
+      const lastDayLunar = convertSolar2Lunar(lastDateObj.getDate(), currentMonth + 1, currentYear);
+      const firstLabel = `Tháng ${LUNAR_MONTH_NAMES[firstDayLunar.month]} (${getCanChiYear(firstDayLunar.year)})`;
+      const lastLabel = `Tháng ${LUNAR_MONTH_NAMES[lastDayLunar.month]} (${getCanChiYear(lastDayLunar.year)})`;
+      subtitle.textContent = (firstDayLunar.month === lastDayLunar.month && firstDayLunar.year === lastDayLunar.year)
+        ? firstLabel
+        : `${firstLabel} – ${lastLabel}`;
+
+      // Ngày đầu tháng (Chuyển Chủ nhật=0 sang Thứ hai=0 ... Chủ nhật=6)
+      const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
+      const startDayIndex = (firstDayOfMonth.getDay() + 6) % 7;
+      const daysInMonth = lastDateObj.getDate();
+
+      // Tổng số ô hiển thị (luôn bội số của 7)
+      const totalCells = Math.ceil((startDayIndex + daysInMonth) / 7) * 7;
+
+      const today = new Date();
+      const todayISO = toISO(today.getFullYear(), today.getMonth(), today.getDate());
+
+      grid.innerHTML = '';
+
+      for (let i = 0; i < totalCells; i++) {
+        const cellDate = new Date(currentYear, currentMonth, 1 - startDayIndex + i);
+        const y = cellDate.getFullYear();
+        const m = cellDate.getMonth();
+        const d = cellDate.getDate();
+        const iso = toISO(y, m, d);
+        const isCurrentMonth = (m === currentMonth && y === currentYear);
+        const dayOfWeek = i % 7; // 5 = Thứ 7, 6 = Chủ nhật
+        const isWeekend = dayOfWeek === 5 || dayOfWeek === 6;
+        const isToday = iso === todayISO;
+
+        const holidayLabel = showHolidays ? OFFICIAL_HOLIDAYS[iso] : null;
+        const lunar = convertSolar2Lunar(d, m + 1, y);
+        const lunarText = (lunar.day === 1)
+          ? `${lunar.day}/${lunar.month}`
+          : `${lunar.day}`;
+
+        // Lọc sự kiện thuộc ngày này
+        const dayEvents = showEvents
+          ? events.filter(ev => iso >= ev.start && iso <= ev.end)
+          : [];
+
+        // Tạo phần tử ô ngày
+        const cell = document.createElement('div');
+        cell.className = `
+          relative min-h-[92px] sm:min-h-[118px] lg:min-h-[130px] p-1.5 sm:p-2.5 flex flex-col cursor-pointer transition-colors group
+          ${holidayLabel
+            ? 'holiday-cell'
+            : isCurrentMonth
+              ? 'bg-white hover:bg-slate-50/90'
+              : 'bg-slate-50/60 text-slate-300 hover:bg-slate-100/70'
+          }
+        `;
+
+        cell.addEventListener('click', (e) => {
+          // Nếu bấm vào pill sự kiện thì không mở modal tạo mới
+          if (e.target.closest('.event-pill')) return;
+          openModalForDate(iso);
+        });
+
+        // Header của ô: Số ngày dương + nút dấu + nhỏ khi hover
+        const header = document.createElement('div');
+        header.className = 'flex flex-col items-center sm:items-start';
+
+        const topRow = document.createElement('div');
+        topRow.className = 'w-full flex items-center justify-center sm:justify-between';
+
+        const solarSpan = document.createElement('span');
+        solarSpan.textContent = pad(d);
+        solarSpan.className = `
+          text-base sm:text-xl font-bold leading-none tabular-nums
+          ${holidayLabel
+            ? 'text-white'
+            : !isCurrentMonth
+              ? 'text-slate-300'
+              : isWeekend
+                ? 'text-red-600'
+                : 'text-slate-900'
+          }
+          ${isToday && !holidayLabel ? 'px-1.5 py-0.5 rounded-lg bg-slate-900 text-white' : ''}
+          ${isToday && holidayLabel ? 'underline underline-offset-4 decoration-2 decoration-amber-300' : ''}
+        `;
+        topRow.appendChild(solarSpan);
+
+        // Nút cộng ẩn hiện khi di chuột (chỉ trên desktop)
+        const quickAdd = document.createElement('span');
+        quickAdd.innerHTML = '+';
+        quickAdd.className = `
+          hidden sm:flex w-5 h-5 items-center justify-center rounded-md text-xs font-bold opacity-0 group-hover:opacity-100 transition
+          ${holidayLabel ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}
+        `;
+        topRow.appendChild(quickAdd);
+        header.appendChild(topRow);
+
+        // Dòng ngày âm lịch
+        if (showLunar) {
+          const lunarSpan = document.createElement('span');
+          lunarSpan.textContent = lunarText;
+          lunarSpan.className = `
+            mt-1 text-[10px] sm:text-xs font-semibold leading-none tabular-nums
+            ${holidayLabel
+              ? 'text-red-100'
+              : !isCurrentMonth
+                ? 'text-slate-300'
+                : lunar.day === 1 || lunar.day === 15
+                  ? 'text-red-600'
+                  : 'text-slate-400'
+            }
+          `;
+          header.appendChild(lunarSpan);
+        }
+
+        // Nhãn ngày nghỉ lễ chính thức
+        if (holidayLabel) {
+          const badge = document.createElement('div');
+          badge.textContent = holidayLabel;
+          badge.className = 'mt-1.5 px-1.5 py-0.5 rounded-md bg-white/20 backdrop-blur-sm text-[9px] sm:text-[11px] font-bold text-white leading-tight text-center sm:text-left border border-white/20';
+          header.appendChild(badge);
+        }
+
+        cell.appendChild(header);
+
+        // Danh sách sự kiện trong ô
+        if (dayEvents.length > 0) {
+          const eventsWrap = document.createElement('div');
+          eventsWrap.className = 'mt-1.5 flex flex-col gap-1 overflow-hidden';
+
+          const maxVisible = 3;
+          dayEvents.slice(0, maxVisible).forEach(ev => {
+            const style = COLOR_STYLES[ev.color] || COLOR_STYLES.blue;
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = `
+              event-pill w-full text-left px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-semibold truncate shadow-sm
+              ${holidayLabel ? 'bg-white text-slate-900' : `${style.bg} ${style.text}`}
+            `;
+            pill.title = `${ev.title}${ev.time ? ' • ' + ev.time : ''}${ev.location ? ' • ' + ev.location : ''}`;
+            const timePrefix = ev.time && ev.start === iso ? `${ev.time} ` : '';
+            pill.textContent = `${timePrefix}${ev.title}`;
+            pill.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openModalForEdit(ev);
+            });
+            eventsWrap.appendChild(pill);
+          });
+
+          if (dayEvents.length > maxVisible) {
+            const more = document.createElement('span');
+            more.textContent = `+${dayEvents.length - maxVisible} nữa`;
+            more.className = `text-[9px] sm:text-[10px] font-semibold pl-1 ${holidayLabel ? 'text-red-100' : 'text-slate-500'}`;
+            eventsWrap.appendChild(more);
+          }
+
+          cell.appendChild(eventsWrap);
+        }
+
+        grid.appendChild(cell);
+      }
+
+      renderAgenda();
+    }
+
+    function renderAgenda() {
+      const container = document.getElementById('monthAgendaList');
+      const badge = document.getElementById('eventCountBadge');
+
+      const monthStart = toISO(currentYear, currentMonth, 1);
+      const lastDay = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const monthEnd = toISO(currentYear, currentMonth, lastDay);
+
+      const monthEvents = events
+        .filter(ev => !(ev.end < monthStart || ev.start > monthEnd))
+        .sort((a, b) => a.start.localeCompare(b.start));
+
+      badge.textContent = `${monthEvents.length} sự kiện`;
+
+      if (monthEvents.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full py-6 text-center text-sm text-slate-400 border border-dashed border-slate-200 rounded-2xl">
+            Chưa có lịch trình nào trong tháng này. Nhấn <strong>+ Thêm lịch trình</strong> hoặc bấm vào một ô ngày để bắt đầu.
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = '';
+      monthEvents.forEach(ev => {
+        const style = COLOR_STYLES[ev.color] || COLOR_STYLES.blue;
+        const dateRange = ev.start === ev.end
+          ? formatShortDate(ev.start)
+          : `${formatShortDate(ev.start)} – ${formatShortDate(ev.end)}`;
+
+        const card = document.createElement('div');
+        card.className = `p-3.5 rounded-2xl border ${style.border} ${style.softBg} cursor-pointer hover:shadow-sm transition flex items-start justify-between gap-3`;
+        card.addEventListener('click', () => openModalForEdit(ev));
+
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="w-2.5 h-2.5 rounded-full ${style.bg} shrink-0"></span>
+              <h3 class="text-sm font-bold text-slate-900 truncate">${ev.title}</h3>
+            </div>
+            <p class="text-xs font-medium ${style.softText}">
+              ${dateRange}${ev.time ? ` • ${ev.time}` : ''}
+            </p>
+            ${ev.location ? `<p class="text-xs text-slate-500 mt-1 truncate">📍 ${ev.location}</p>` : ''}
+          </div>
+          <span class="text-xs font-semibold text-slate-400 hover:text-slate-700 shrink-0">Sửa</span>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    /**
+     * ========================================================================
+     * 5. QUẢN LÝ MODAL THÊM / SỬA / XÓA SỰ KIỆN
+     * ========================================================================
+     */
+    const modal = document.getElementById('eventModal');
+    const form = document.getElementById('eventForm');
+    const deleteBtn = document.getElementById('deleteEventBtn');
+
+    function setSelectedColor(color) {
+      selectedColor = color;
+      document.querySelectorAll('.color-dot').forEach(btn => {
+        const isActive = btn.dataset.color === color;
+        btn.classList.toggle('ring-2', isActive);
+        btn.classList.toggle('opacity-80', !isActive);
+      });
+    }
+
+    function openModalForDate(iso) {
+      document.getElementById('modalTitle').textContent = 'Thêm lịch trình mới';
+      document.getElementById('eventId').value = '';
+      document.getElementById('eventTitleInput').value = '';
+      document.getElementById('eventStartInput').value = iso;
+      document.getElementById('eventEndInput').value = iso;
+      document.getElementById('eventTimeInput').value = '';
+      document.getElementById('eventLocationInput').value = '';
+      setSelectedColor('blue');
+      deleteBtn.classList.add('hidden');
+      showModal();
+    }
+
+    function openModalForEdit(ev) {
+      document.getElementById('modalTitle').textContent = 'Chỉnh sửa lịch trình';
+      document.getElementById('eventId').value = ev.id;
+      document.getElementById('eventTitleInput').value = ev.title;
+      document.getElementById('eventStartInput').value = ev.start;
+      document.getElementById('eventEndInput').value = ev.end;
+      document.getElementById('eventTimeInput').value = ev.time || '';
+      document.getElementById('eventLocationInput').value = ev.location || '';
+      setSelectedColor(ev.color || 'blue');
+      deleteBtn.classList.remove('hidden');
+      showModal();
+    }
+
+    function showModal() {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('eventTitleInput').focus(), 60);
+    }
+
+    function closeModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = document.getElementById('eventId').value;
+      const title = document.getElementById('eventTitleInput').value.trim();
+      let start = document.getElementById('eventStartInput').value;
+      let end = document.getElementById('eventEndInput').value;
+      const time = document.getElementById('eventTimeInput').value;
+      const location = document.getElementById('eventLocationInput').value.trim();
+
+      if (!title || !start || !end) return;
+      if (end < start) {
+        const tmp = start;
+        start = end;
+        end = tmp;
+      }
+
+      if (id) {
+        const idx = events.findIndex(item => item.id === id);
+        if (idx !== -1) {
+          events[idx] = { id, title, start, end, time, location, color: selectedColor };
+        }
+        showToast('Đã cập nhật lịch trình');
+      } else {
+        events.push({
+          id: 'ev-' + Date.now(),
+          title, start, end, time, location, color: selectedColor
+        });
+        showToast('Đã thêm lịch trình mới');
+      }
+
+      saveEvents();
+      closeModal();
+      renderCalendar();
+    });
+
+    deleteBtn.addEventListener('click', () => {
+      const id = document.getElementById('eventId').value;
+      if (!id) return;
+      events = events.filter(ev => ev.id !== id);
+      saveEvents();
+      closeModal();
+      renderCalendar();
+      showToast('Đã xóa lịch trình', 'bg-red-400');
+    });
+
+    document.querySelectorAll('.color-dot').forEach(btn => {
+      btn.addEventListener('click', () => setSelectedColor(btn.dataset.color));
+    });
+
+    document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    /**
+     * ========================================================================
+     * 6. SỰ KIỆN ĐIỀU HƯỚNG & BẬT/TẮT LỚP HIỂN THỊ
+     * ========================================================================
+     */
+    document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      currentMonth--;
+      if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+      renderCalendar();
+    });
+
+    document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      currentMonth++;
+      if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+      renderCalendar();
+    });
+
+    document.getElementById('todayBtn').addEventListener('click', () => {
+      const now = new Date();
+      currentYear = now.getFullYear();
+      currentMonth = now.getMonth();
+      renderCalendar();
+    });
+
+    document.getElementById('tet2027Btn').addEventListener('click', () => {
+      currentYear = 2027;
+      currentMonth = 1;
+      renderCalendar();
+    });
+
+    document.getElementById('addEventBtn').addEventListener('click', () => {
+      openModalForDate(toISO(currentYear, currentMonth, 1));
+    });
+
+    function setupToggle(btnId, onToggle) {
+      const btn = document.getElementById(btnId);
+      btn.addEventListener('click', () => {
+        const active = btn.dataset.active === 'true';
+        const next = !active;
+        btn.dataset.active = String(next);
+        btn.classList.toggle('opacity-45', !next);
+        btn.classList.toggle('line-through', !next);
+        onToggle(next);
+        renderCalendar();
+      });
+    }
+
+    setupToggle('toggleEventsBtn', val => { showEvents = val; });
+    setupToggle('toggleHolidaysBtn', val => { showHolidays = val; });
+    setupToggle('toggleLunarBtn', val => { showLunar = val; });
+
+    // Phím Escape đóng modal
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+    });
+
+    // Khởi tạo giao diện lần đầu
+    window.addEventListener('DOMContentLoaded', () => {
+      renderCalendar();
+    });
+  </script>
+</body>
+</html>
