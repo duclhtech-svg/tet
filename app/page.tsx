@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { convertSolar2Lunar } from "@/lib/lunar";
 
 type EventColor = "blue" | "purple" | "orange" | "teal" | "pink";
@@ -14,6 +14,22 @@ type CalendarEvent = {
   location: string;
   color: EventColor;
 };
+
+function isCalendarEvent(value: unknown): value is CalendarEvent {
+  if (!value || typeof value !== "object") return false;
+  const event = value as Record<string, unknown>;
+  return (
+    typeof event.id === "string" &&
+    typeof event.title === "string" &&
+    typeof event.start === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(event.start) &&
+    typeof event.end === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(event.end) &&
+    typeof event.time === "string" &&
+    typeof event.location === "string" &&
+    ["blue", "purple", "orange", "teal", "pink"].includes(String(event.color))
+  );
+}
 
 const STORAGE_KEY = "tet_calendar_events_v1";
 
@@ -82,18 +98,81 @@ export default function Home() {
   const [formLocation, setFormLocation] = useState("");
   const [toast, setToast] = useState("");
   const [toastError, setToastError] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<"loading" | "connected" | "error">("loading");
+  const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
+  const showToast = useCallback((message: string, error = false) => {
+    setToastError(error);
+    setToast(message);
+    window.setTimeout(() => setToast(""), 2400);
+  }, []);
+
+  const cacheEvents = useCallback((items: CalendarEvent[]) => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setEvents(parsed);
-      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch (error) {
-      console.warn("Không đọc được localStorage:", error);
+      console.warn("Không lưu được localStorage:", error);
     }
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadEvents() {
+      let cachedEvents = DEFAULT_EVENTS;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed: unknown = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.every(isCalendarEvent)) {
+            cachedEvents = parsed;
+          }
+        }
+      } catch (error) {
+        console.warn("Không đọc được localStorage:", error);
+      }
+
+      if (!cancelled) setEvents(cachedEvents);
+
+      try {
+        const response = await fetch("/api/events", { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok || !Array.isArray(result.events)) {
+          throw new Error(result.error || "Không tải được lịch trình từ Google Sheets.");
+        }
+
+        let remoteEvents: CalendarEvent[] = result.events;
+        if (remoteEvents.length === 0 && cachedEvents.length > 0) {
+          const seedResponse = await fetch("/api/events", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ events: cachedEvents }),
+          });
+          const seedResult = await seedResponse.json();
+          if (!seedResponse.ok || !Array.isArray(seedResult.events)) {
+            throw new Error(seedResult.error || "Không thể khởi tạo dữ liệu trên Google Sheets.");
+          }
+          remoteEvents = seedResult.events;
+        }
+
+        if (cancelled) return;
+        setEvents(remoteEvents);
+        cacheEvents(remoteEvents);
+        setSyncStatus("connected");
+      } catch (error) {
+        console.warn("Không đồng bộ được với Google Apps Script:", error);
+        if (!cancelled) {
+          setSyncStatus("error");
+          showToast("Không kết nối được Google Sheets. Đang dùng dữ liệu trên thiết bị.", true);
+        }
+      }
+    }
+
+    void loadEvents();
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheEvents, showToast]);
 
   useEffect(() => {
     function handleKey(event: KeyboardEvent) {
@@ -103,22 +182,36 @@ export default function Home() {
     return () => document.removeEventListener("keydown", handleKey);
   }, []);
 
-  function saveEvents(nextEvents: CalendarEvent[]) {
+  async function saveEvents(nextEvents: CalendarEvent[]) {
     setEvents(nextEvents);
+    cacheEvents(nextEvents);
+
+    setIsSaving(true);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextEvents));
+      const response = await fetch("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ events: nextEvents }),
+      });
+      const result = await response.json();
+      if (!response.ok || !Array.isArray(result.events)) {
+        throw new Error(result.error || "Không lưu được lịch trình lên Google Sheets.");
+      }
+      setEvents(result.events);
+      cacheEvents(result.events);
+      setSyncStatus("connected");
+      return true;
     } catch (error) {
-      console.warn("Không lưu được localStorage:", error);
+      console.error("Không đồng bộ được lịch trình lên Google Apps Script:", error);
+      setSyncStatus("error");
+      return false;
+    } finally {
+      setIsSaving(false);
     }
   }
 
-  function showToast(message: string, error = false) {
-    setToastError(error);
-    setToast(message);
-    window.setTimeout(() => setToast(""), 2400);
-  }
-
   function openNew(iso: string) {
+    if (isSaving || syncStatus === "loading") return;
     setEditingId("");
     setFormTitle("");
     setFormStart(iso);
@@ -130,6 +223,7 @@ export default function Home() {
   }
 
   function openEdit(event: CalendarEvent) {
+    if (isSaving || syncStatus === "loading") return;
     setEditingId(event.id);
     setFormTitle(event.title);
     setFormStart(event.start);
@@ -140,9 +234,9 @@ export default function Home() {
     setModalOpen(true);
   }
 
-  function submitEvent(event: FormEvent) {
+  async function submitEvent(event: FormEvent) {
     event.preventDefault();
-    if (!formTitle.trim() || !formStart || !formEnd) return;
+    if (isSaving || !formTitle.trim() || !formStart || !formEnd) return;
 
     let start = formStart;
     let end = formEnd;
@@ -154,23 +248,23 @@ export default function Home() {
           ? { ...item, title: formTitle.trim(), start, end, time: formTime, location: formLocation.trim(), color: selectedColor }
           : item,
       );
-      saveEvents(next);
-      showToast("Đã cập nhật lịch trình");
+      const saved = await saveEvents(next);
+      showToast(saved ? "Đã cập nhật lịch trình" : "Đã lưu trên thiết bị, chưa đồng bộ Google Sheets", !saved);
     } else {
-      saveEvents([
+      const saved = await saveEvents([
         ...events,
         { id: `ev-${Date.now()}`, title: formTitle.trim(), start, end, time: formTime, location: formLocation.trim(), color: selectedColor },
       ]);
-      showToast("Đã thêm lịch trình mới");
+      showToast(saved ? "Đã thêm lịch trình mới" : "Đã lưu trên thiết bị, chưa đồng bộ Google Sheets", !saved);
     }
     setModalOpen(false);
   }
 
-  function deleteEvent() {
-    if (!editingId) return;
-    saveEvents(events.filter((event) => event.id !== editingId));
+  async function deleteEvent() {
+    if (!editingId || isSaving) return;
+    const saved = await saveEvents(events.filter((event) => event.id !== editingId));
     setModalOpen(false);
-    showToast("Đã xóa lịch trình", true);
+    showToast(saved ? "Đã xóa lịch trình" : "Đã xóa trên thiết bị, chưa đồng bộ Google Sheets", !saved);
   }
 
   function changeMonth(delta: number) {
@@ -236,6 +330,18 @@ export default function Home() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <span
+              title={syncStatus === "connected" ? "Đồng bộ với Google Sheets" : "Chưa đồng bộ với Google Sheets"}
+              className={`rounded-full px-3 py-2 text-xs font-semibold ${
+                syncStatus === "connected" && !isSaving
+                  ? "bg-emerald-50 text-emerald-700"
+                  : syncStatus === "loading" || isSaving
+                    ? "bg-amber-50 text-amber-700"
+                    : "bg-red-50 text-red-700"
+              }`}
+            >
+              {syncStatus === "loading" ? "Đang tải dữ liệu..." : isSaving ? "Đang đồng bộ..." : syncStatus === "connected" ? "Đã kết nối Sheets" : "Chưa đồng bộ"}
+            </span>
             <button onClick={() => { setCurrentYear(today.getFullYear()); setCurrentMonth(today.getMonth()); }} className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 active:scale-95 sm:text-sm">Hôm nay</button>
             <button onClick={() => { setCurrentYear(2027); setCurrentMonth(1); }} className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 active:scale-95 sm:text-sm">Về Tháng 2/2027</button>
             <button onClick={() => openNew(monthStart)} className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 hover:shadow active:scale-95 sm:text-sm">
@@ -423,10 +529,10 @@ export default function Home() {
                 </div>
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                {editingId ? <button type="button" onClick={deleteEvent} className="rounded-xl px-3.5 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50">Xóa</button> : <span />}
+                {editingId ? <button type="button" disabled={isSaving} onClick={deleteEvent} className="rounded-xl px-3.5 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50">Xóa</button> : <span />}
                 <div className="ml-auto flex items-center gap-2">
                   <button type="button" onClick={() => setModalOpen(false)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">Hủy</button>
-                  <button type="submit" className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-95">Lưu lịch trình</button>
+                <button type="submit" disabled={isSaving} className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-95 disabled:opacity-50">{isSaving ? "Đang lưu..." : "Lưu lịch trình"}</button>
                 </div>
               </div>
             </form>
